@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>SmartDoc AI</title>
+
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+
+        <h2>✦ SmartDoc AI</h2>
+
+        <p class="subtitle">Document Assistant</p>
+
+        <div class="upload-card">
+
+            <h3>Upload Document</h3>
+
+            <input
+                type="file"
+                id="pdfFile"
+                accept=".pdf,application/pdf">
+
+            <button id="uploadBtn">
+                Upload PDF
+            </button>
+
+            <p id="uploadStatus"></p>
+
+        </div>
+
+        <div class="documents">
+
+            <h3>Knowledge Base</h3>
+
+            <ul id="documentList"></ul>
+
+        </div>
+
+    </aside>
+
+    <main class="chat-container">
+
+        <header>
+
+            <h1>Ask Your Documents</h1>
+
+            <p>Find information from your uploaded PDFs</p>
+
+        </header>
+
+        <section id="chatMessages" class="chat-messages">
+
+            <div class="message bot">
+                Hello! Upload a PDF and ask me questions about its contents.
+            </div>
+
+        </section>
+
+        <div class="chat-input">
+
+            <input
+                type="text"
+                id="question"
+                placeholder="Ask something about your document...">
+
+            <button id="sendBtn">
+                Send
+            </button>
+
+        </div>
+
+    </main>
+
+</div>
+
+<script src="/js/app.js"></script>
+
+</body>
+</html>
