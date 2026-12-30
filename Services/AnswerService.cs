@@ -14,67 +14,117 @@ public class AnswerService
             return "I couldn't find relevant information in the document.";
         }
 
-        string q = question.ToLowerInvariant();
+        string q = question.ToLowerInvariant().Trim();
 
+        // Detect summary questions
+        if (Regex.IsMatch(
+            q,
+            @"\b(summarize|summarise|summary|sumarize|overview)\b"))
+        {
+            return GenerateSummary(chunks);
+        }
+
+        // Detect Yes/No questions
+        if (Regex.IsMatch(
+            q,
+            @"^(does|do|did|is|are|was|were|has|have|had|can|could)\b"))
+        {
+            return AnswerYesNo(question, chunks);
+        }
+
+        // General question answering
+        return ExtractBestAnswer(question, chunks);
+    }
+
+    private static string AnswerYesNo(
+        string question,
+        List<DocumentChunk> chunks)
+    {
         string text = string.Join(
-            "\n",
+            " ",
             chunks.Select(c => c.Content));
 
-        // Answer questions about C#
-        if (q.Contains("csharp") || q.Contains("c#"))
-        {
-            bool found = text.Contains(
-                "C#",
-                StringComparison.OrdinalIgnoreCase);
+        // Extract the subject of a simple presence question
+        string subject = Regex.Replace(
+            question.ToLowerInvariant(),
+            @"\b(is|are|does|do|did|has|have|had|can|could|she|he|they|the|a|an|skill|skills|skilled|know|knows|knowledge|experience|of|in|with|mention|mentions|contain|contains|include|includes|document|resume|pdf)\b",
+            " ");
 
-            return found
-                ? "Yes, C# is mentioned in the resume."
-                : "C# was not found in the retrieved text.";
-        }
+        subject = Regex.Replace(subject, @"[?!.]", " ");
+        subject = Regex.Replace(subject, @"\s+", " ").Trim();
 
-        // Answer HSC percentage questions
-        if (q.Contains("hsc") && q.Contains("percentage"))
-        {
-            var match = Regex.Match(
+        if (string.IsNullOrWhiteSpace(subject))
+            return "Please specify what you want me to check.";
+
+        bool found = Regex.IsMatch(
+            text,
+            $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(subject)}(?![\p{{L}}\p{{N}}])",
+            RegexOptions.IgnoreCase);
+
+        return found
+            ? $"Yes, {subject} is mentioned in the document."
+            : $"No mention of {subject} was found in the document.";
+    }
+
+    private static string ExtractBestAnswer(
+        string question,
+        List<DocumentChunk> chunks)
+    {
+        var queryWords = RetrievalService.Tokenize(question);
+
+        if (queryWords.Count == 0)
+            return "Please ask a more specific question.";
+
+        var candidates = chunks
+            .SelectMany(c => SplitSentences(c.Content))
+            .Select(sentence => new
+            {
+                Sentence = sentence,
+                Words = RetrievalService.Tokenize(sentence)
+            })
+            .Select(x => new
+            {
+                x.Sentence,
+                Score = queryWords.Count(
+                    word => x.Words.Contains(word))
+            })
+            .Where(x => x.Score > 0)
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => x.Sentence.Length)
+            .Take(2)
+            .Select(x => x.Sentence)
+            .Distinct()
+            .ToList();
+
+        return candidates.Count > 0
+            ? string.Join("\n\n", candidates)
+            : "I couldn't find a specific answer in the document.";
+    }
+
+    private static List<string> SplitSentences(string text)
+    {
+        return Regex.Split(
                 text,
-                @"HSC.*?20\d{2}\s+(\d+(?:\.\d+)?)",
-                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                @"(?<=[.!?])\s+(?=[A-Z0-9])|(?=)|(?=\b(?:SKILLS|QUALIFICATION|ACHIEVEMENTS|PROJECT EXPERIENCE)\b)")
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 10)
+            .ToList();
+    }
 
-            return match.Success
-                ? $"The HSC percentage is {match.Groups[1].Value}%."
-                : "I couldn't identify the HSC percentage.";
-        }
+    private static string GenerateSummary(
+        List<DocumentChunk> chunks)
+    {
+        var sentences = chunks
+            .OrderBy(c => c.PageNumber)
+            .ThenBy(c => c.Id)
+            .SelectMany(c => SplitSentences(c.Content))
+            .Distinct()
+            .Take(5)
+            .ToList();
 
-        // Answer skills questions
-        if (q.Contains("skill"))
-        {
-            var match = Regex.Match(
-                text,
-                @"SKILLS\s+Area\s+Skills(.*?)(?:PERSONAL DETAILS|$)",
-                RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-            return match.Success
-                ? "Skills mentioned in the resume:\n\n" +
-                  match.Groups[1].Value.Trim()
-                : "I couldn't extract the skills section.";
-        }
-
-        // Basic summary
-        if (q.Contains("summar") ||
-            q.Contains("sumar") ||
-            q.Contains("overview"))
-        {
-            var sentences = Regex.Split(
-                text,
-                @"(?<=[.!?])\s+");
-
-            return "Document overview:\n\n" +
-                   string.Join(" ", sentences.Take(4));
-        }
-
-        // Default response
-        return string.Join(
-            "\n\n",
-            chunks.Take(2).Select(c => c.Content));
+        return sentences.Count == 0
+            ? "No readable content found."
+            : "Document overview:\n\n" +
+              string.Join("\n\n", sentences);
     }
 }

@@ -5,7 +5,6 @@ namespace SmartDocAI.Api.Services;
 public class DocumentStore
 {
     private readonly List<DocumentChunk> _chunks = new();
-
     private readonly object _lock = new();
 
     private int _nextId = 1;
@@ -14,6 +13,10 @@ public class DocumentStore
     {
         lock (_lock)
         {
+            // Replace the previously uploaded PDF
+            _chunks.Clear();
+            _nextId = 1;
+
             foreach (var chunk in chunks)
             {
                 chunk.Id = _nextId++;
@@ -26,15 +29,13 @@ public class DocumentStore
     {
         lock (_lock)
         {
-            return _chunks
-                .Select(c => new DocumentChunk
-                {
-                    Id = c.Id,
-                    DocumentName = c.DocumentName,
-                    PageNumber = c.PageNumber,
-                    Content = c.Content
-                })
-                .ToList();
+            return _chunks.Select(c => new DocumentChunk
+            {
+                Id = c.Id,
+                DocumentName = c.DocumentName,
+                PageNumber = c.PageNumber,
+                Content = c.Content
+            }).ToList();
         }
     }
 }
